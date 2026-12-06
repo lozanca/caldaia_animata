@@ -1,0 +1,25 @@
+alias: Caldaia - regola temperatura
+fields:
+  delta:
+    description: Gradi da aggiungere (negativo per togliere)
+    example: 0.5
+sequence:
+  - variables:
+      recente: >-
+        {{ states.input_number.caldaia_obiettivo is not none and
+           (now() - states.input_number.caldaia_obiettivo.last_changed).total_seconds() < 120 }}
+      base: >-
+        {% if recente %}{{ states('input_number.caldaia_obiettivo') | float(20) }}
+        {% else %}{{ state_attr('climate.termostato', 'temperature') | float(20) }}{% endif %}
+      nuovo: "{{ ((base | float) + (delta | float(0))) | round(1) }}"
+  - action: input_number.set_value
+    target:
+      entity_id: input_number.caldaia_obiettivo
+    data:
+      value: "{{ nuovo }}"
+  - action: climate.set_temperature
+    target:
+      entity_id: climate.termostato
+    data:
+      temperature: "{{ nuovo }}"
+mode: queued

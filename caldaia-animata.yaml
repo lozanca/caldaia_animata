@@ -1,0 +1,195 @@
+# Card "Caldaia animata" per Home Assistant
+# Richiede: custom:button-card (HACS), l'helper input_number.caldaia_obiettivo e i 2 script (vedi README)
+# Per cambiare termostato o sensore: Trova e sostituisci l'ID in tutto il file.
+type: custom:button-card
+show_icon: false
+show_name: false
+show_state: false
+tap_action:
+  action: more-info
+entity: climate.termostato
+triggers_update:
+  - climate.termostato
+  - input_number.caldaia_obiettivo
+  - sensor.temperatura_esterna
+variables:
+  stato: |
+    [[[
+      const c = states["climate.termostato"];
+      if (!c || c.state === 'unavailable') return 'na';
+      if (c.state === 'off') return 'spento';
+      const a = c.attributes.hvac_action;
+      if (a === 'heating') return 'scalda';
+      if (a === 'idle' || a === 'off') return 'pausa';
+      return Number(c.attributes.current_temperature) < Number(c.attributes.temperature) ? 'scalda' : 'pausa';
+    ]]]
+  accento: |
+    [[[
+      return { scalda: '#D49A6A', pausa: '#7FA7C9', spento: '#6B7177', na: '#C97B7B' }[variables.stato];
+    ]]]
+extra_styles: |
+  .scena { position:relative; height:150px; display:flex; align-items:flex-end; justify-content:center; gap:26px; }
+  .caldaia { position:relative; width:92px; height:128px; border-radius:14px; background:#26292D;
+    border:1px solid rgba(255,255,255,0.08); display:flex; flex-direction:column; align-items:center; }
+  .display { margin-top:10px; width:56px; height:16px; border-radius:4px; background:#17191C;
+    font-size:10px; line-height:16px; color:#B8BDC2; text-align:center; letter-spacing:1px; }
+  .oblo { position:absolute; bottom:14px; width:58px; height:58px; border-radius:50%; background:#141618;
+    border:3px solid #33373D; overflow:hidden; display:flex; align-items:flex-end; justify-content:center; }
+  .fiamma { position:relative; width:30px; height:44px; margin-bottom:6px; transform-origin:50% 100%; }
+  .fiamma i { position:absolute; left:50%; bottom:0; border-radius:50% 50% 50% 50% / 60% 60% 40% 40%;
+    transform:translateX(-50%); }
+  .fiamma .a { width:30px; height:42px; background:radial-gradient(circle at 50% 75%, #E8B56A, #C9663F 70%);
+    animation: guizzo 0.9s ease-in-out infinite alternate; }
+  .fiamma .b { width:18px; height:28px; background:radial-gradient(circle at 50% 80%, #F6E3A1, #E3A45B 75%);
+    animation: guizzo 0.6s ease-in-out infinite alternate-reverse; }
+  .fiamma .c { width:10px; height:12px; background:#8FB0D6; bottom:-2px; }
+  .pausa .fiamma { transform:scale(.32); } .pausa .fiamma .a, .pausa .fiamma .b { background:#7FA7C9; }
+  .spento .fiamma, .na .fiamma { opacity:0; }
+  .fiamma { transition: transform 1.2s ease; }
+  .termo { position:relative; display:flex; gap:5px; align-items:flex-end; height:96px; }
+  .termo span { width:12px; height:86px; border-radius:6px; background:#33373D; transition: background 2s; }
+  .scalda .termo span { background:linear-gradient(#C9805A,#8A5A48); }
+  .onde { position:absolute; left:0; right:0; bottom:96px; height:44px; }
+  .onde b { position:absolute; bottom:0; width:4px; height:24px; border-radius:3px; opacity:0;
+    background:linear-gradient(transparent, #D49A6A); }
+  .scalda .onde b { animation: sale 2s ease-in infinite; }
+  .onde b:nth-child(1){ left:12%; } .onde b:nth-child(2){ left:42%; animation-delay:.6s; }
+  .onde b:nth-child(3){ left:72%; animation-delay:1.2s; }
+  .tubo { position:absolute; bottom:30px; height:4px; background:#33373D; }
+  @keyframes guizzo { from { transform:translateX(-50%) scale(1,1); } to { transform:translateX(-52%) scale(.92,1.08); } }
+  @keyframes sale { 0% { transform:translateY(0); opacity:0; } 30% { opacity:.9; } 100% { transform:translateY(-36px); opacity:0; } }
+styles:
+  card:
+    - background: '#1E2124'
+    - border: 1px solid rgba(255,255,255,0.06)
+    - border-radius: 16px
+    - padding: 16px
+    - box-shadow: '[[[ return `0 0 22px -6px ${variables.accento}66` ]]]'
+    - transition: box-shadow 1.5s
+  grid:
+    - grid-template-areas: '"header" "scena" "barra" "comandi"'
+    - grid-template-columns: 1fr
+    - row-gap: 14px
+  custom_fields:
+    header:
+      - justify-self: stretch
+    scena:
+      - justify-self: stretch
+    barra:
+      - justify-self: stretch
+    comandi:
+      - justify-self: stretch
+custom_fields:
+  header: |
+    [[[
+      const c = states["climate.termostato"];
+      const fuori = parseFloat(states["sensor.temperatura_esterna"]?.state);
+      const f = (v) => isNaN(v) ? '--' : Number(v).toFixed(1).replace('.', ',');
+      const cur = c ? c.attributes.current_temperature : NaN;
+      const inp = states["input_number.caldaia_obiettivo"];
+      const recente = inp && (Date.now() - new Date(inp.last_changed).getTime() < 120000);
+      const pend = recente && c && Math.abs(Number(inp.state) - Number(c.attributes.temperature)) > 0.01;
+      const tgt = pend ? Number(inp.state) : (c ? c.attributes.temperature : NaN);
+      const acc = variables.accento;
+      const testo = { scalda: 'Sta scaldando', pausa: 'In pausa', spento: 'Spenta', na: 'Termostato non trovato' }[variables.stato];
+      return `
+        <div style="display:flex;justify-content:space-between;align-items:flex-end;text-align:left">
+          <div>
+            <div style="font-size:11px;letter-spacing:1.5px;color:#B8BDC2">RISCALDAMENTO</div>
+            <div style="font-size:34px;font-weight:600;color:#E6E8EA;line-height:1.2">${f(cur)}°</div>
+            <div style="font-size:13px;color:#B8BDC2;margin-top:2px">
+              <span style="display:inline-block;width:8px;height:8px;border-radius:50%;
+                background:${acc};box-shadow:0 0 8px ${acc};margin-right:6px"></span>${testo}</div>
+          </div>
+          <div style="text-align:right">
+            <div style="font-size:12px;color:#B8BDC2">${pend ? 'Invio…' : 'Obiettivo'}</div>
+            <div style="font-size:24px;font-weight:600;color:${acc}">${f(tgt)}°</div>
+            <div style="font-size:12px;color:#B8BDC2;margin-top:4px">Fuori ${f(fuori)}°</div>
+          </div>
+        </div>`;
+    ]]]
+  scena: |
+    [[[
+      const s = variables.stato;
+      const disp = { scalda: 'ON', pausa: 'ECO', spento: 'OFF', na: '--' }[s];
+      return `
+        <div class="scena ${s}">
+          <div class="caldaia">
+            <div class="display">${disp}</div>
+            <div class="oblo"><div class="fiamma"><i class="a"></i><i class="b"></i><i class="c"></i></div></div>
+          </div>
+          <div style="position:relative">
+            <div class="onde"><b></b><b></b><b></b></div>
+            <div class="termo"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+          </div>
+        </div>`;
+    ]]]
+  barra: |
+    [[[
+      const c = states["climate.termostato"];
+      if (!c) return '';
+      const min = 15, max = 25;
+      const pc = (v) => Math.max(0, Math.min(100, (Number(v) - min) / (max - min) * 100));
+      const inp = states["input_number.caldaia_obiettivo"];
+      const recente = inp && (Date.now() - new Date(inp.last_changed).getTime() < 120000);
+      const pend = recente && Math.abs(Number(inp.state) - Number(c.attributes.temperature)) > 0.01;
+      const cur = pc(c.attributes.current_temperature), tgt = pc(pend ? inp.state : c.attributes.temperature);
+      const acc = variables.accento;
+      return `
+        <div style="position:relative;height:8px;border-radius:4px;background:#26292D">
+          <div style="position:absolute;left:0;top:0;bottom:0;width:${cur}%;border-radius:4px;
+            background:linear-gradient(90deg,#7FA7C9,${acc});transition:width 1.5s"></div>
+          <div style="position:absolute;top:-5px;left:calc(${tgt}% - 2px);width:4px;height:18px;
+            border-radius:2px;background:#E6E8EA"></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:#B8BDC2;margin-top:6px">
+          <span>${min}°</span><span>${max}°</span></div>`;
+    ]]]
+  comandi:
+    card:
+      type: horizontal-stack
+      cards:
+        - &pulsante
+          type: custom:button-card
+          name: '−0,5°'
+          icon: mdi:minus
+          tap_action:
+            action: call-service
+            service: script.caldaia_regola_temperatura
+            service_data:
+              delta: -0.5
+          hold_action:
+            action: more-info
+            entity: climate.termostato
+          styles:
+            card:
+              - background: '#26292D'
+              - border: 1px solid rgba(255,255,255,0.06)
+              - border-radius: 12px
+              - padding: 10px 6px
+              - box-shadow: none
+            grid:
+              - grid-template-areas: '"i n"'
+              - grid-template-columns: min-content auto
+              - column-gap: 6px
+              - justify-content: center
+            icon:
+              - width: 18px
+              - color: '#B8BDC2'
+            name:
+              - font-size: 13px
+              - color: '#E6E8EA'
+        - <<: *pulsante
+          name: '+0,5°'
+          icon: mdi:plus
+          tap_action:
+            action: call-service
+            service: script.caldaia_regola_temperatura
+            service_data:
+              delta: 0.5
+        - <<: *pulsante
+          name: '[[[ return states["climate.termostato"]?.state === "off" ? "Accendi" : "Spegni" ]]]'
+          icon: mdi:power
+          tap_action:
+            action: call-service
+            service: script.caldaia_accendi_spegni

@@ -1,0 +1,8 @@
+alias: Caldaia - accendi spegni
+sequence:
+  - action: climate.set_hvac_mode
+    target:
+      entity_id: climate.termostato
+    data:
+      hvac_mode: "{{ 'heat' if is_state('climate.termostato', 'off') else 'off' }}"
+mode: single
